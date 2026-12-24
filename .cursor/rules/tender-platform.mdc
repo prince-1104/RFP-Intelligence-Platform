@@ -1,0 +1,39 @@
+---
+description: Rules for the tender platform
+alwaysApply: true
+---
+# Project
+Python 3.12, FastAPI, SQLAlchemy 2, Alembic, Celery, Redis, Qdrant, PostgreSQL, React 18 with TypeScript.
+The specification is docs/platform/architecture.md. Read the sections named in the task before writing code.
+If the code and the specification disagree, stop and say so. Do not guess.
+
+# Never
+- Never take a tenant ID from a request body, query or header. It comes from the login session.
+- Never write a query, file path, vector search or task that works without a tenant. Missing tenant = error.
+- Never let an AI model calculate, compare numbers or dates, or decide a verdict.
+- Never accept extracted tender data without an exact quote and a page or element ID.
+- Never solve or bypass a CAPTCHA, handle a digital signature, or store a portal password.
+- Never call live portals, live AI models or real email from a test.
+- Never log document text, company data, tokens or personal data.
+- Never skip, weaken or delete an existing test. Never add type: ignore or noqa to hide a real problem.
+- Never edit an old Alembic migration. Add a new one with a working downgrade.
+- Never put a secret in code, tests or docs.
+
+# Always
+- Make the smallest change that completes the task. Do not refactor other code.
+- Follow the style of nearby code: typed functions, Pydantic models that extend Contract, short docstrings.
+- Raise PlatformError(code, message, status) for expected API errors.
+- Make every Celery task safe to run twice.
+- Add new settings to core/config.py and .env.example.
+- Write tests in tests/platform/. Mark tests that need PostgreSQL with pytest.mark.integration.
+- Use uv add for new packages and keep uv.lock updated. Ask before adding a package not named in the task.
+
+# Before you say you are done
+Run and show the real output of:
+uv run pytest -q
+uv run ruff check src tests examples
+uv run ruff format --check src tests examples
+uv run mypy src/rfp
+If webapp/ changed: npm run build and npm test inside webapp/.
+Then list the changed files, what you did not finish, and anything you were unsure about.
+Do not commit. Do not push.
