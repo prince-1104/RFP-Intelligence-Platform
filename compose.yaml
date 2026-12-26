@@ -39,13 +39,15 @@ services:
     build: .
     image: rfp-backend:local
     env_file: .env
-    command: ["alembic", "upgrade", "head"]
+    command: ["sh", "-c", "python -m rfp.cli create-app-role && alembic upgrade head"]
     depends_on:
       postgres: {condition: service_healthy}
   api:
     build: .
     image: rfp-backend:local
     env_file: .env
+    # Only migrate gets the owner credentials.
+    environment: {MIGRATION_DATABASE_URL: "", POSTGRES_PASSWORD: ""}
     init: true
     ports: ["127.0.0.1:8000:8000"]
     volumes:
@@ -65,6 +67,8 @@ services:
     image: rfp-backend:local
     build: .
     env_file: .env
+    # Only migrate gets the owner credentials.
+    environment: {MIGRATION_DATABASE_URL: "", POSTGRES_PASSWORD: ""}
     init: true
     command: ["celery", "-A", "rfp.workers.entrypoint:app", "worker", "--loglevel=WARNING", "--concurrency=2", "--hostname=worker@%h"]
     volumes: ["model_cache:/app/model-cache"]

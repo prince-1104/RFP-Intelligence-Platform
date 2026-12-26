@@ -19,7 +19,11 @@ class Settings(BaseSettings):
     )
     search: SearchConfig = Field(default_factory=SearchConfig)
 
+    app_env: Literal["dev", "test", "prod"] = "dev"
     database_url: SecretStr
+    migration_database_url: SecretStr | None = None
+    """Owner role for migrations and role setup. The API and workers never need it."""
+    db_statement_timeout_seconds: int = Field(default=15, ge=1, le=300)
     redis_url: SecretStr
     qdrant_url: str
     qdrant_api_key: SecretStr = SecretStr("")
@@ -72,16 +76,24 @@ class Settings(BaseSettings):
                 raise ValueError("Invalid metadata classification pattern") from None
         return value
 
-    @field_validator("database_url")
+    @field_validator("migration_database_url", mode="before")
     @classmethod
-    def validate_database(cls, value: SecretStr) -> SecretStr:
+    def blank_migration_url(cls, value: object) -> object:
+        raw = value.get_secret_value() if isinstance(value, SecretStr) else value
+        return None if raw == "" else value
+
+    @field_validator("database_url", "migration_database_url")
+    @classmethod
+    def validate_database(cls, value: SecretStr | None) -> SecretStr | None:
+        if value is None:
+            return None
         try:
             url = make_url(value.get_secret_value())
             valid = url.drivername == "postgresql+psycopg" and url.host and url.database
         except Exception:
             valid = False
         if not valid:
-            raise ValueError("DATABASE_URL must be a PostgreSQL psycopg URL with host and database")
+            raise ValueError("Database URLs must be PostgreSQL psycopg URLs with host and database")
         return value
 
     @field_validator("redis_url")
@@ -147,6 +159,10 @@ class Settings(BaseSettings):
             ):
                 raise ValueError("R2_ENDPOINT_URL must be a Cloudflare R2 HTTPS endpoint")
         return self
+
+    @property
+    def migration_url(self) -> SecretStr:
+        return self.migration_database_url or self.database_url
 
     @property
     def r2_configured(self) -> bool:

@@ -62,6 +62,13 @@ URL-encode reserved characters in the database connection string. Local infrastr
 only to loopback. Authentication, TLS termination and production network policy are outside
 this foundation; do not expose this development Compose stack publicly.
 
+Two database roles are used. `DATABASE_URL` holds the restricted app role `rfp_app`, used by the API
+and workers. `MIGRATION_DATABASE_URL` holds the owner `rfp`, used only by migrations and by
+`python -m rfp.cli create-app-role`, which creates or updates the app role and can be repeated. The
+owner is a PostgreSQL superuser, and superusers ignore row-level security. With `APP_ENV=prod` the
+API and worker refuse to start as such a role; with `APP_ENV=dev` they log a warning.
+An `.env` created before this change needs both URLs: see `.env.example`.
+
 Settings require valid `DATABASE_URL`, `REDIS_URL`, and `QDRANT_URL`. R2 can be absent at startup
 and during tests. To use it, set `R2_ACCOUNT_ID` (endpoint derived automatically),
 `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, and `R2_BUCKET_NAME`. An explicit
@@ -89,7 +96,7 @@ curl.exe http://localhost:8000/health/live
 curl.exe http://localhost:8000/health/ready
 ```
 
-The one-shot `migrate` service applies migrations before API/worker start. Redis and Qdrant must
+The one-shot `migrate` service sets up the app role and applies migrations before API/worker start. Redis and Qdrant must
 also be healthy. API documentation is at http://localhost:8000/docs. Stop with
 `docker compose down`; volumes are retained. Do not use `down -v` unless deleting local data
 is intentional. Worker shutdown allows its bounded diagnostic tasks to finish.
@@ -112,11 +119,21 @@ uv run --frozen ruff format --check src tests examples
 uv run --frozen mypy src/rfp
 ```
 
+Tests marked `integration` in `tests/platform` need a real PostgreSQL server. They create and drop
+their own database and role, and are skipped when the variable is missing:
+
+```powershell
+docker compose up -d postgres
+$env:RFP_TEST_DATABASE_URL = "postgresql+psycopg://rfp:local-development-only@localhost:5432/rfp"
+uv run --frozen pytest -q -m integration tests/platform
+```
+
 Run only local infrastructure with `docker compose up -d postgres redis qdrant`. For Python
 running on the host, change database/Redis/Qdrant hostnames in private `.env` to `localhost`,
 then run:
 
 ```powershell
+uv run --frozen python -m rfp.cli create-app-role
 uv run --frozen alembic upgrade head
 uv run --frozen uvicorn rfp.api.app:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log
 ```
