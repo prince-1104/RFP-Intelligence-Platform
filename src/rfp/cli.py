@@ -337,6 +337,18 @@ def run_index_folder(args: argparse.Namespace) -> int:
     return 0 if report.succeeded else 1
 
 
+def run_create_app_role() -> int:
+    from rfp.db.roles import DatabaseRoleError, create_app_role
+
+    try:
+        outcome = create_app_role(get_settings())
+    except DatabaseRoleError as exc:
+        _print_error(exc.code, exc.message)
+        return 1
+    print(json.dumps({"app_role": outcome}))
+    return 0
+
+
 def parse_folder(
     path: Path, output: Path, settings: Settings, bid_identifier: str | None = None
 ) -> tuple[dict, int]:
@@ -399,6 +411,9 @@ def main(argv: list[str] | None = None) -> int:
             command.add_argument("--output", type=Path, required=True)
             command.add_argument("--force-ocr", action="store_true")
             command.add_argument("--tesseract-cmd")
+    commands.add_parser(
+        "create-app-role", help="Create or update the restricted database role in DATABASE_URL"
+    )
     dispatch = commands.add_parser("dispatch-job", help="Requeue a registered nonterminal job")
     dispatch.add_argument("--job-id", type=uuid.UUID, required=True)
     chunk_local = commands.add_parser("chunk-folder", help="Offline parsed JSON to chunk JSON")
@@ -567,6 +582,8 @@ def main(argv: list[str] | None = None) -> int:
             summary, code = parse_folder(args.path, args.output, settings, args.bid_id)
             print(json.dumps(summary, ensure_ascii=False))
             return code
+        if args.command == "create-app-role":
+            return run_create_app_role()
         from rfp.db.session import create_db_engine
         from rfp.ingestion.service import register_folder
         from rfp.storage.r2 import CloudflareR2Storage

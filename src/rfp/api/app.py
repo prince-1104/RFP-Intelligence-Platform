@@ -15,6 +15,7 @@ from rfp.api.ingestion import router as ingestion_router
 from rfp.api.search import router as search_router
 from rfp.core.config import Settings, get_settings
 from rfp.core.logging import configure_logging, log_event, request_id
+from rfp.db.roles import check_app_role
 from rfp.db.session import create_db_engine
 from rfp.search.errors import SearchServiceError
 
@@ -31,6 +32,7 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        await anyio.to_thread.run_sync(check_app_role, settings, engine)
         yield
         engine.dispose()
 

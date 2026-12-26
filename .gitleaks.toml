@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Name of the offline token estimate, not a credential"
+regexes = ['''utf8-bytes-div4-v1''']
