@@ -11,27 +11,17 @@ import os
 import uuid
 from collections.abc import Iterator
 from dataclasses import dataclass
-from pathlib import Path
 
 import psycopg
 import pytest
 from alembic import command
-from alembic.config import Config
-from platform_support import platform_settings, shown
+from platform_support import alembic_config, migration_settings, platform_settings, shown
 from psycopg import sql
 from sqlalchemy.engine import URL, Engine, make_url
 
-from rfp.core.config import Settings, get_settings
+from rfp.core.config import Settings
 from rfp.db.roles import create_app_role
 from rfp.db.session import create_db_engine, create_migration_engine
-
-ROOT = Path(__file__).resolve().parents[2]
-
-
-def alembic_config() -> Config:
-    config = Config(str(ROOT / "alembic.ini"))
-    config.set_main_option("script_location", str(ROOT / "src/rfp/db/migrations"))
-    return config
 
 
 @dataclass(frozen=True)
@@ -60,18 +50,10 @@ def platform_db() -> Iterator[PlatformDatabase]:
     owner, app = create_migration_engine(settings), create_db_engine(settings)
     try:
         create_app_role(settings)
-        with pytest.MonkeyPatch.context() as patch:
-            # Alembic's env.py reads the process settings. Environment values win over any .env.
-            patch.setenv("DATABASE_URL", shown(app_url))
-            patch.setenv("MIGRATION_DATABASE_URL", shown(owner_url))
-            patch.setenv("REDIS_URL", "redis://localhost:6379/0")
-            patch.setenv("QDRANT_URL", "http://localhost:6333")
-            patch.setenv("QDRANT_API_KEY", "")
-            get_settings.cache_clear()
+        with migration_settings(settings):
             command.upgrade(alembic_config(), "head")
         yield PlatformDatabase(settings, owner_url, app_url, owner, app)
     finally:
-        get_settings.cache_clear()
         app.dispose()
         owner.dispose()
         with psycopg.connect(admin, autocommit=True) as connection:

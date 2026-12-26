@@ -4,7 +4,7 @@ This file tracks what is built and what comes next. The prompts and details for 
 `promptPlan.md`. The specification is `architecture.md`. Setup and paste-ready prompts for Claude Projects are in
 `claudeProject.md`.
 
-Status on 26 December 2026: **4 of 53 steps built**. 0.3b is waiting for review.
+Status on 26 December 2026: **5 of 53 steps built**. 0.4 is waiting for review.
 
 ## How we work
 
@@ -19,8 +19,8 @@ Status on 26 December 2026: **4 of 53 steps built**. 0.3b is waiting for review.
 
 | # | Batch | Steps | Done when | Needed from Prince | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Safe database base | 0.1, 0.2, 0.3a, 0.3b | Docker starts with the restricted role; the pipeline runs without cloud storage | Edit `.env`, run Docker once | **In review**: 0.3b |
-| 2 | Tenant isolation | 0.4 to 0.7 | Two tenants cannot see each other's rows, files or vectors | Review 0.5, 0.6, 0.7 | Next |
+| 1 | Safe database base | 0.1, 0.2, 0.3a, 0.3b | Docker starts with the restricted role; the pipeline runs without cloud storage | Edit `.env`, run Docker once | Merged |
+| 2 | Tenant isolation | 0.4 to 0.7 | Two tenants cannot see each other's rows, files or vectors | Review 0.5, 0.6, 0.7 | **In review**: 0.4 |
 | 3 | Login and roles | 0.8 to 0.10 | A SuperAdmin can create two tenants, and both can log in | Review 0.8, 0.9 | |
 | 4 | First screens and company profile | 0.11 to 0.14 | A vendor fills in and verifies a profile in the browser | Try it with one invented company | |
 | 5 | Q&A and isolation tests | 0.15, 0.16 | **Gate 0** | Demo and sign-off | |
@@ -42,8 +42,9 @@ Built only if pilot vendors ask: 2.8 live window, 2.9 paid feed, 3.4 Gmail and O
 | --- | --- | --- | --- | --- |
 | 0.1 Cursor rules | Zoya | 24 Dec | Matches the plan exactly | |
 | 0.2 CI pipeline | Zoya | 24 Dec | One fix needed: `astral-sh/setup-uv@v10` does not exist, now `v10.4.2` | |
-| 0.3a Database roles | Claude | 26 Dec | 29 new tests, two of them for the worker startup check. Real worker and API refuse an unsafe role in prod. Full Docker stack healthy on a new and on an existing database | |
-| 0.3b Local file storage | Claude | 26 Dec | 22 new tests. With no R2 settings, ingest, chunk, index and search work on the sample folder, on the host and in Docker. In Docker, index and search needed `SEARCH__MODEL_CACHE_DIR=/app/model-cache`, because the value in `.env.example` is not writable there (older problem, not fixed here). One extra setting, `LOCAL_STORAGE_SIGNING_KEY`, signs the links | |
+| 0.3a Database roles | Claude | 26 Dec | 29 new tests, two of them for the worker startup check. Real worker and API refuse an unsafe role in prod. Full Docker stack healthy on a new and on an existing database | Merged by Prince, 26 Dec |
+| 0.3b Local file storage | Claude | 26 Dec | 22 new tests. With no R2 settings, ingest, chunk, index and search work on the sample folder, on the host and in Docker. In Docker, index and search needed `SEARCH__MODEL_CACHE_DIR=/app/model-cache`, because the value in `.env.example` is not writable there (older problem, not fixed here). One extra setting, `LOCAL_STORAGE_SIGNING_KEY`, signs the links | Merged by Prince, 26 Dec |
+| 0.4 Tenants and users tables | Claude | 26 Dec | 25 new tests. Six tables, migration 0005, `PlatformError` and the audit `record()`. `create-app-role` runs on every deployment and granted UPDATE and DELETE on `audit_log` again, so it now takes them back too | |
 
 ## Only Prince can do these
 

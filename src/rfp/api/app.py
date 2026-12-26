@@ -14,6 +14,7 @@ from rfp.api.health import dependency_checks
 from rfp.api.ingestion import router as ingestion_router
 from rfp.api.search import router as search_router
 from rfp.core.config import Settings, get_settings
+from rfp.core.errors import PlatformError
 from rfp.core.logging import configure_logging, log_event, request_id
 from rfp.db.roles import check_app_role
 from rfp.db.session import create_db_engine
@@ -91,6 +92,11 @@ def create_app(
         if exc.headers:
             response.headers.update(exc.headers)
         return response
+
+    @app.exception_handler(PlatformError)
+    async def platform_error(request: Request, exc: PlatformError):
+        log_event(logger, "platform_request_failed", logging.WARNING, code=exc.code)
+        return error_response(exc.status, exc.code, exc.message)
 
     @app.exception_handler(SearchServiceError)
     async def search_error(request: Request, exc: SearchServiceError):
