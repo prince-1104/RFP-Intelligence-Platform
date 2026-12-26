@@ -37,7 +37,8 @@ def create_celery(settings: Settings | None = None) -> Celery:
 
         from rfp.db.session import create_db_engine
         from rfp.ingestion.service import IngestionBusy, process_job
-        from rfp.storage.r2 import CloudflareR2Storage, TransientStorageError
+        from rfp.storage.factory import build_storage
+        from rfp.storage.r2 import TransientStorageError
 
         engine = create_db_engine(settings)
         try:
@@ -45,7 +46,7 @@ def create_celery(settings: Settings | None = None) -> Celery:
                 uuid.UUID(job_id),
                 settings,
                 engine,
-                CloudflareR2Storage(settings),
+                build_storage(settings),
                 final_attempt=self.request.retries >= self.max_retries,
             )
             if result.get("continuation_required"):
@@ -72,7 +73,8 @@ def create_celery(settings: Settings | None = None) -> Celery:
         from rfp.chunking.service import process_chunks
         from rfp.db.session import create_db_engine
         from rfp.ingestion.service import IngestionBusy
-        from rfp.storage.r2 import CloudflareR2Storage, TransientStorageError
+        from rfp.storage.factory import build_storage
+        from rfp.storage.r2 import TransientStorageError
 
         engine = create_db_engine(settings)
         try:
@@ -80,7 +82,7 @@ def create_celery(settings: Settings | None = None) -> Celery:
                 uuid.UUID(job_id),
                 settings,
                 engine,
-                CloudflareR2Storage(settings),
+                build_storage(settings),
                 final_attempt=self.request.retries >= self.max_retries,
             )
             if result.get("continuation_required"):

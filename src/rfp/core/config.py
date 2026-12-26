@@ -1,4 +1,5 @@
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -28,6 +29,10 @@ class Settings(BaseSettings):
     qdrant_url: str
     qdrant_api_key: SecretStr = SecretStr("")
     qdrant_collection: str = Field(default="bid_documents", min_length=1)
+    storage_backend: Literal["r2", "local"] = "r2"
+    local_storage_dir: Path = Path(".cache/storage")
+    local_storage_signing_key: SecretStr = SecretStr("")
+    """Signs presigned URLs of local storage. The API and workers must share it."""
     r2_account_id: str = ""
     r2_endpoint_url: str = ""
     r2_access_key_id: SecretStr = SecretStr("")
@@ -134,6 +139,12 @@ class Settings(BaseSettings):
                 raise ValueError("Chunk tokenizer must belong to SEARCH__DENSE_MODEL")
             if self.chunking.max_tokens > self.search.dense_max_tokens:
                 raise ValueError("CHUNKING__MAX_TOKENS must not exceed SEARCH__DENSE_MAX_TOKENS")
+        return self
+
+    @model_validator(mode="after")
+    def validate_storage_backend(self) -> "Settings":
+        if self.storage_backend == "local" and self.app_env == "prod":
+            raise ValueError("STORAGE_BACKEND=local is not allowed when APP_ENV=prod")
         return self
 
     @model_validator(mode="after")

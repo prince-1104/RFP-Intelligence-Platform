@@ -98,6 +98,7 @@ def test_prod_worker_starts_only_with_a_safe_role(monkeypatch, unsafe):
         "REDIS_URL": "redis://localhost:6379/0",
         "QDRANT_URL": "http://localhost:6333",
         "QDRANT_API_KEY": "",
+        "STORAGE_BACKEND": "r2",  # a developer's .env says local, which prod refuses
     }.items():
         monkeypatch.setenv(name, value)
     get_settings.cache_clear()

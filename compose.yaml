@@ -52,6 +52,7 @@ services:
     ports: ["127.0.0.1:8000:8000"]
     volumes:
       - model_cache:/app/model-cache
+      - local_storage:/data/storage
       - ./data/assessment:/data/assessment:ro
     depends_on:
       migrate: {condition: service_completed_successfully}
@@ -71,7 +72,7 @@ services:
     environment: {MIGRATION_DATABASE_URL: "", POSTGRES_PASSWORD: ""}
     init: true
     command: ["celery", "-A", "rfp.workers.entrypoint:app", "worker", "--loglevel=WARNING", "--concurrency=2", "--hostname=worker@%h"]
-    volumes: ["model_cache:/app/model-cache"]
+    volumes: ["model_cache:/app/model-cache", "local_storage:/data/storage"]
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
@@ -87,4 +88,5 @@ volumes:
   redis_data:
   qdrant_data:
   qdrant_data_v1_19:
+  local_storage:
   model_cache:

@@ -14,16 +14,16 @@ from rfp.search.service import SearchService
 
 
 def production_indexing_service(settings: Settings, engine: Engine) -> IndexingService:
-    if not settings.r2_configured:
-        # Production embedding artifacts require R2; there is no local-storage fallback.
+    if settings.storage_backend == "r2" and not settings.r2_configured:
+        # There is no silent fallback: local storage must be chosen with STORAGE_BACKEND.
         raise CacheUnavailable(
             "R2 is not configured; production indexing cannot persist the embedding cache",
             "r2_not_configured",
         )
-    from rfp.storage.r2 import CloudflareR2Storage
+    from rfp.storage.factory import build_storage
 
     cache = R2EmbeddingCache(
-        CloudflareR2Storage(settings),
+        build_storage(settings),
         engine,
         attempts=settings.ingestion_storage_attempts,
         max_bytes=settings.search.max_cache_artifact_bytes,
