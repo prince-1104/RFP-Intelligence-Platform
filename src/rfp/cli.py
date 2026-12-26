@@ -586,11 +586,11 @@ def main(argv: list[str] | None = None) -> int:
             return run_create_app_role()
         from rfp.db.session import create_db_engine
         from rfp.ingestion.service import register_folder
-        from rfp.storage.r2 import CloudflareR2Storage
+        from rfp.storage.factory import build_storage
         from rfp.workers.celery_app import create_celery
 
         settings = get_settings()
-        if not settings.r2_configured:
+        if settings.storage_backend == "r2" and not settings.r2_configured:
             print(
                 json.dumps(
                     {
@@ -603,7 +603,7 @@ def main(argv: list[str] | None = None) -> int:
             return 1
         engine = create_db_engine(settings)
         try:
-            storage = CloudflareR2Storage(settings)
+            storage = build_storage(settings)
             task_name = "rfp.ingest"
             if args.command == "ingest-folder":
                 job_id, summary = register_folder(args.path, settings, engine, storage, args.bid_id)

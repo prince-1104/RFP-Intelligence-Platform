@@ -19,17 +19,18 @@ The repository was empty at Phase 1 implementation start.
 
 Python 3.12, FastAPI and Pydantic settings power the API. SQLAlchemy/PostgreSQL holds Bid,
 Document and ProcessingJob records; Alembic owns schema changes. Redis is the Celery broker.
-Qdrant stores hybrid dense/sparse search points (Phase 4); FastEmbed runs ONNX models locally. Cloudflare R2 is the sole object-storage adapter;
-no filesystem or MinIO fallback exists. Tesseract and English data are installed in the backend
+Qdrant stores hybrid dense/sparse search points (Phase 4); FastEmbed runs ONNX models locally. Files are
+stored in Cloudflare R2, or in a local folder when `STORAGE_BACKEND=local` (development only).
+Tesseract and English data are installed in the backend
 image and used on pages with insufficient native text. API, migration runner and worker share
-that image. The operator CLI uploads sources to R2 and queues ingestion through Celery.
+that image. The operator CLI uploads sources to that storage and queues ingestion through Celery.
 
 ```
 src/rfp/
   api/             app factory, health checks
   core/            settings, structured logging
   db/              models, engine, migrations
-  storage/         storage protocol, R2 adapter, connectivity command
+  storage/         storage protocol, R2 and local adapters, factory, connectivity command
   workers/         Celery factory, entrypoint, diagnostic ping task
   schemas/         validated parsed document/page/block/table contracts
   ingestion/       discovery, parsers, OCR, process isolation and persistence
@@ -68,6 +69,13 @@ and workers. `MIGRATION_DATABASE_URL` holds the owner `rfp`, used only by migrat
 owner is a PostgreSQL superuser, and superusers ignore row-level security. With `APP_ENV=prod` the
 API and worker refuse to start as such a role; with `APP_ENV=dev` they log a warning.
 An `.env` created before this change needs both URLs: see `.env.example`.
+
+`STORAGE_BACKEND` is `r2` (default) or `local`. `local` keeps files in `LOCAL_STORAGE_DIR`, so the whole
+pipeline runs without a cloud account. `APP_ENV=prod` refuses it. The API and worker must see the same
+folder; Compose gives them the shared volume `local_storage`. With the worker in Compose, also run the CLI
+there (`docker compose exec api python -m rfp.cli ...`), because a CLI on the host writes to another folder.
+Files are not copied between backends, so start with an empty database when you switch.
+`LOCAL_STORAGE_SIGNING_KEY` signs presigned URLs of local storage.
 
 Settings require valid `DATABASE_URL`, `REDIS_URL`, and `QDRANT_URL`. R2 can be absent at startup
 and during tests. To use it, set `R2_ACCOUNT_ID` (endpoint derived automatically),
@@ -313,11 +321,13 @@ docker compose cp artifacts/synthetic_bid api:/tmp/rfp-synthetic-bid
 docker compose exec api python -m rfp.cli ingest-folder --path /tmp/rfp-synthetic-bid --bid-id synthetic-verification
 ```
 
-The ingestion command requires complete R2 configuration and fails with `r2_not_configured`
-when absent. It uploads sources using the existing storage interface, commits PostgreSQL rows,
+With `STORAGE_BACKEND=r2` the ingestion command requires complete R2 configuration and fails with
+`r2_not_configured` when absent. It uploads sources using the existing storage interface, commits
+PostgreSQL rows,
 then publishes `rfp.ingest` to the existing Celery app. Registration is deterministic and safely
-repeatable; changed source bytes or parser options create a distinct job. No local-storage
-fallback exists. Temporary local files are private parser scratch space, not persisted storage.
+repeatable; changed source bytes or parser options create a distinct job. There is no silent
+fallback from R2 to local storage. Temporary local files are private parser scratch space, not
+persisted storage.
 
 The worker downloads each source through R2, checks its SHA-256, parses it, uploads validated
 JSON and commits document state independently. Failed parses also get warning-bearing JSON
@@ -483,7 +493,8 @@ curl.exe http://localhost:8000/api/v1/jobs/JOB_UUID
 curl.exe http://localhost:8000/api/v1/chunk-generations/GENERATION_UUID
 ```
 
-`chunk-bid` uses PostgreSQL/R2 and requires full R2 configuration. It registers deterministic
+`chunk-bid` uses PostgreSQL and the configured storage (complete R2 settings, or
+`STORAGE_BACKEND=local`). It registers deterministic
 jobs and queues `rfp.chunk` on the existing Celery app. `dispatch-job --job-id JOB_UUID` chooses
 the correct ingestion/chunk task for recovery. Completed repeated deliveries do nothing.
 An explicit `chunk-bid` rerun can retry failed generations or reactivate a successful historical
@@ -497,7 +508,7 @@ concurrently. Retries/backoff are bounded for transient storage failures. Docume
 independently; permanent failures stay visible while the remainder continues. Legacy snapshot
 read failures are recorded and yield partial/failed jobs rather than silently claiming success.
 Batch continuations keep work within configured worker time limits. Parsed integrity and
-provenance are validated before use; no local storage fallback exists.
+provenance are validated before use; there is no silent fallback from R2 to local storage.
 
 The Phase 3 limits default to 64 MiB per input JSON, 5 million represented input characters,
 20 million output text characters, 10,000 chunks, 120 seconds per document and 240 seconds per
@@ -606,8 +617,8 @@ curl.exe http://localhost:8000/api/v1/index/status
 Production indexing reads active chunk generations from PostgreSQL, stores embedding batch
 artifacts in R2 (`embeddings/{profile}/{sha256}.bin`) with `embedding_cache_entries` pointer rows,
 and runs on the existing Celery app as `rfp.index`. `index-bid --inline` processes in the CLI
-process. Job state is per generation in `chunk_index_states`. R2 is mandatory for production
-indexing; there is no local fallback. Qdrant Cloud is used through `QDRANT_URL`/`QDRANT_API_KEY`.
+process. Job state is per generation in `chunk_index_states`. Production indexing needs R2;
+`STORAGE_BACKEND=local` is for development. Qdrant Cloud is used through `QDRANT_URL`/`QDRANT_API_KEY`.
 
 Qdrant versions: `qdrant-client` 1.19.1 (no 1.19.2 client exists) is pinned to `<1.20`; the
 compose server is `qdrant/qdrant:v1.19.2`, matching the configured cloud cluster. The client's
