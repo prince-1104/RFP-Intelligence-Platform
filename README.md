@@ -30,6 +30,7 @@ src/rfp/
   api/             app factory, health checks
   core/            settings, structured logging
   db/              models, engine, migrations
+  tenancy/         audit trail for tenants and users
   storage/         storage protocol, R2 and local adapters, factory, connectivity command
   workers/         Celery factory, entrypoint, diagnostic ping task
   schemas/         validated parsed document/page/block/table contracts

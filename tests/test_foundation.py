@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from rfp.api.app import create_app
 from rfp.core.config import Settings
 from rfp.db.models import Base, Bid, Document, ProcessingJob, Status
+from rfp.db.platform_models import Tenant
 from rfp.workers.celery_app import create_celery
 
 
@@ -183,6 +184,11 @@ def test_migration_matches_models():
     )
     fourth = importlib.util.module_from_spec(fourth_spec)
     fourth_spec.loader.exec_module(fourth)
+    fifth_spec = importlib.util.spec_from_file_location(
+        "identity_migration", Path("src/rfp/db/migrations/versions/0005_platform_identity.py")
+    )
+    fifth = importlib.util.module_from_spec(fifth_spec)
+    fifth_spec.loader.exec_module(fifth)
     engine = create_engine("sqlite://")
     with engine.begin() as connection:
         context = MigrationContext.configure(connection)
@@ -191,7 +197,9 @@ def test_migration_matches_models():
             second.upgrade()
             third.upgrade()
             fourth.upgrade()
-            assert compare_metadata(context, Base.metadata) == []
+            fifth.upgrade()
+            assert compare_metadata(context, Tenant.metadata) == []
+            fifth.downgrade()
             fourth.downgrade()
             third.downgrade()
             second.downgrade()

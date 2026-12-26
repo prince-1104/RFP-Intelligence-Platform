@@ -86,6 +86,11 @@ def create_app_role(settings: Settings) -> str:
             connection.execute(
                 sql.SQL(statement).format(database=sql.Identifier(app.database or ""), role=role)
             )
+        # The grants above cover every table and run on every deployment, also after migration 0005.
+        if connection.execute("SELECT to_regclass('public.audit_log')").fetchone() != (None,):
+            connection.execute(
+                sql.SQL("REVOKE UPDATE, DELETE ON public.audit_log FROM {role}").format(role=role)
+            )
     return "updated" if exists else "created"
 
 
